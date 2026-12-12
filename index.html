@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Correlation &amp; Diversification — a classroom simulator</title>
+<style>
+:root{
+  color-scheme: light;
+  --surface-0:#f6f7f9; --surface-1:#ffffff; --surface-2:#eef1f5;
+  --border:#dfe3ea; --border-strong:#c7cdd8;
+  --text-primary:#191919; --text-secondary:#666666; --text-faint:#8b93a1;
+  --series-a:#257de0; --series-b:#f47230; --series-p:#00b894;
+  --accent:#1f3864; --grid:#e9edf3;
+  --good:#00803d; --warn:#b35c00;
+}
+html[data-theme="dark"]{
+  color-scheme: dark;
+  --surface-0:#111316; --surface-1:#191919; --surface-2:#22262b;
+  --border:#32373e; --border-strong:#454c55;
+  --text-primary:#efefef; --text-secondary:#9c9c9c; --text-faint:#7b828c;
+  --series-a:#338ced; --series-b:#e76624; --series-p:#00a888;
+  --accent:#9db7e8; --grid:#2b3037;
+  --good:#3cc07a; --warn:#e2a33c;
+}
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--surface-0); color:var(--text-primary);
+  font:16px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Arial,sans-serif;
+  -webkit-font-smoothing:antialiased;
+}
+.wrap{max-width:1500px;margin:0 auto;padding:22px 20px 70px}
+header{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end;justify-content:space-between;margin-bottom:18px}
+h1{font-size:1.65rem;margin:0;letter-spacing:-.01em}
+.sub{color:var(--text-secondary);font-size:.95rem;margin-top:5px;max-width:74ch}
+.card{background:var(--surface-1);border:1px solid var(--border);border-radius:12px;padding:18px}
+.btn{
+  font:inherit;font-size:.86rem;padding:7px 13px;border-radius:8px;cursor:pointer;
+  border:1px solid var(--border-strong);background:var(--surface-1);color:var(--text-primary);
+}
+.btn:hover{background:var(--surface-2)}
+.btn.on{background:var(--accent);border-color:var(--accent);color:#fff}
+html[data-theme="dark"] .btn.on{color:#111316}
+
+/* ---------- controls ---------- */
+.controls{display:grid;grid-template-columns:minmax(330px,1.15fr) minmax(300px,1fr);gap:22px;margin-bottom:16px}
+.dial-label{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.dial-label span:first-child{font-weight:650;font-size:1.02rem}
+.dial-val{font-variant-numeric:tabular-nums;font-size:2.5rem;font-weight:700;line-height:1;color:var(--accent)}
+input[type=range]{
+  width:100%;margin:12px 0 2px;height:30px;-webkit-appearance:none;appearance:none;background:transparent;cursor:pointer;
+}
+input[type=range]::-webkit-slider-runnable-track{height:8px;border-radius:999px;background:var(--surface-2);border:1px solid var(--border)}
+input[type=range]::-moz-range-track{height:8px;border-radius:999px;background:var(--surface-2);border:1px solid var(--border)}
+input[type=range]::-webkit-slider-thumb{
+  -webkit-appearance:none;appearance:none;width:26px;height:26px;border-radius:50%;
+  background:var(--accent);border:3px solid var(--surface-1);margin-top:-10px;
+  box-shadow:0 1px 4px rgba(0,0,0,.3);
+}
+input[type=range]::-moz-range-thumb{
+  width:22px;height:22px;border-radius:50%;background:var(--accent);
+  border:3px solid var(--surface-1);box-shadow:0 1px 4px rgba(0,0,0,.3);
+}
+input[type=range]:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.ticks{display:flex;justify-content:space-between;font-size:.74rem;color:var(--text-faint);font-variant-numeric:tabular-nums}
+.presets{display:flex;flex-wrap:wrap;gap:7px;margin-top:13px}
+.assets{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;margin-top:4px}
+.fieldrow{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:.88rem}
+.fieldrow input[type=number]{
+  width:74px;font:inherit;font-size:.88rem;padding:5px 7px;text-align:right;
+  border:1px solid var(--border-strong);border-radius:6px;background:var(--surface-1);color:var(--text-primary);
+  font-variant-numeric:tabular-nums;
+}
+.swatch{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:7px;vertical-align:-1px}
+.asset-head{font-weight:650;font-size:.92rem;margin-bottom:7px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+.hint{font-size:.78rem;color:var(--text-faint);margin-top:9px}
+
+/* ---------- tiles ---------- */
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(176px,1fr));gap:12px;margin:16px 0}
+.tile{background:var(--surface-1);border:1px solid var(--border);border-radius:12px;padding:14px 16px}
+.tile.hero{border-color:var(--series-p);border-width:2px}
+.tile .k{font-size:.78rem;color:var(--text-secondary);text-transform:uppercase;letter-spacing:.055em;line-height:1.3;min-height:2.1em}
+.tile .v{font-size:2rem;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.15;margin-top:5px}
+.tile .n{font-size:.78rem;color:var(--text-faint);margin-top:3px}
+
+/* ---------- charts ---------- */
+.chart-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}
+.chart-card{background:var(--surface-1);border:1px solid var(--border);border-radius:12px;padding:15px 16px 10px;position:relative}
+.chart-card h2{font-size:1rem;margin:0 0 2px}
+.chart-card p.cap{font-size:.82rem;color:var(--text-secondary);margin:0 0 9px;min-height:2.4em}
+.cwrap{position:relative;width:100%}
+canvas{display:block;width:100%}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:.8rem;color:var(--text-secondary);margin-top:7px}
+.legend i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:6px;vertical-align:3px}
+.tip{
+  position:absolute;pointer-events:none;opacity:0;transition:opacity .08s;
+  background:var(--surface-1);border:1px solid var(--border-strong);border-radius:8px;
+  padding:7px 10px;font-size:.78rem;box-shadow:0 4px 14px rgba(0,0,0,.16);
+  font-variant-numeric:tabular-nums;z-index:5;white-space:nowrap;
+}
+.tip b{font-weight:650}
+.tip .r{display:flex;justify-content:space-between;gap:14px}
+.tip .r i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px}
+
+/* ---------- table + notes ---------- */
+table{border-collapse:collapse;width:100%;font-size:.82rem;font-variant-numeric:tabular-nums}
+th,td{padding:5px 9px;border-bottom:1px solid var(--border);text-align:right}
+th{text-align:right;color:var(--text-secondary);font-weight:650;position:sticky;top:0;background:var(--surface-1)}
+th:first-child,td:first-child{text-align:left}
+.scroll{max-height:380px;overflow:auto;border:1px solid var(--border);border-radius:9px;margin-top:10px}
+details{margin-top:14px}
+summary{cursor:pointer;font-weight:650;padding:11px 0}
+footer{margin-top:26px;font-size:.79rem;color:var(--text-faint);border-top:1px solid var(--border);padding-top:13px;max-width:88ch}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:980px){
+  .controls{grid-template-columns:1fr}
+  .chart-grid{grid-template-columns:1fr}
+  .dial-val{font-size:2.1rem}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div>
+    <h1>What correlation does to risk</h1>
+    <div class="sub">Two assets, one portfolio, and a dial. Neither asset's own standard deviation ever changes — only
+      the relationship between them. Watch the portfolio's risk move anyway.</div>
+  </div>
+  <div style="display:flex;gap:8px">
+    <button class="btn" id="themeBtn" type="button">Dark mode</button>
+    <button class="btn" id="resetBtn" type="button">Reset</button>
+  </div>
+</header>
+
+<div class="controls">
+  <div class="card">
+    <div class="dial-label">
+      <span>Correlation between Asset A and Asset B</span>
+      <span class="dial-val" id="rhoVal">0.30</span>
+    </div>
+    <input type="range" id="rho" min="-1" max="1" step="0.01" value="0.3"
+           aria-label="Correlation between Asset A and Asset B">
+    <div class="ticks"><span>−1.00</span><span>−0.50</span><span>0.00</span><span>+0.50</span><span>+1.00</span></div>
+    <div class="presets">
+      <button class="btn" data-rho="1" type="button">Perfect +1.00</button>
+      <button class="btn" data-rho="0.3" type="button">Realistic +0.30</button>
+      <button class="btn" data-rho="0" type="button">Unrelated 0.00</button>
+      <button class="btn" data-rho="-1" type="button">Mirror −1.00</button>
+    </div>
+
+    <div class="dial-label" style="margin-top:20px">
+      <span>Weight in Asset A</span>
+      <span style="font-variant-numeric:tabular-nums;font-size:1.3rem;font-weight:700" id="wVal">60% / 40%</span>
+    </div>
+    <input type="range" id="wA" min="0" max="1" step="0.01" value="0.6" aria-label="Weight in Asset A">
+    <div class="ticks"><span>all B</span><span></span><span>50/50</span><span></span><span>all A</span></div>
+    <div class="presets">
+      <button class="btn" id="minVarBtn" type="button">Jump to the minimum-risk mix</button>
+      <button class="btn" data-w="0.6" type="button">Back to 60/40</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="assets">
+      <div>
+        <div class="asset-head"><span class="swatch" style="background:var(--series-a)"></span>Asset A — equity fund</div>
+        <div class="fieldrow"><label for="muA">Expected return</label>
+          <span><input type="number" id="muA" value="9" step="0.5" min="-20" max="40">&nbsp;%</span></div>
+        <div class="fieldrow" style="margin-top:7px"><label for="sgA">Std. deviation</label>
+          <span><input type="number" id="sgA" value="16" step="0.5" min="0.5" max="60">&nbsp;%</span></div>
+      </div>
+      <div>
+        <div class="asset-head"><span class="swatch" style="background:var(--series-b)"></span>Asset B — bond fund</div>
+        <div class="fieldrow"><label for="muB">Expected return</label>
+          <span><input type="number" id="muB" value="4" step="0.5" min="-20" max="40">&nbsp;%</span></div>
+        <div class="fieldrow" style="margin-top:7px"><label for="sgB">Std. deviation</label>
+          <span><input type="number" id="sgB" value="7" step="0.5" min="0.5" max="60">&nbsp;%</span></div>
+      </div>
+    </div>
+    <div class="hint">All figures annualised. 60 monthly observations are simulated from two fixed, exactly
+      uncorrelated shock series, so the realised statistics match these assumptions to the decimal.</div>
+    <div class="presets" style="margin-top:11px">
+      <button class="btn" id="drawBtn" type="button">New random draw</button>
+      <button class="btn" id="sameVolBtn" type="button">Make both standard deviations 16%</button>
+    </div>
+  </div>
+</div>
+
+<div class="tiles" id="tiles"></div>
+
+<div class="chart-card">
+  <h2>Monthly returns, month by month</h2>
+  <p class="cap">The portfolio line is the one to watch. As correlation falls, the two asset lines stop agreeing
+    and the portfolio line flattens — without anyone changing what either asset does.</p>
+  <div class="cwrap"><canvas id="cSeries" height="300"></canvas><div class="tip" id="tSeries"></div></div>
+  <div class="legend" id="lSeries"></div>
+</div>
+
+<div class="chart-grid">
+  <div class="chart-card">
+    <h2>Asset A against Asset B</h2>
+    <p class="cap">This cloud <em>is</em> the correlation. A tight line at ±1, a shapeless scatter at 0. Each dot is one month.</p>
+    <div class="cwrap"><canvas id="cScatter" height="280"></canvas><div class="tip" id="tScatter"></div></div>
+  </div>
+
+  <div class="chart-card">
+    <h2>Risk across every correlation</h2>
+    <p class="cap">Your dial picks one point on this curve. The grey line is what risk would be if it simply averaged —
+      the gap below it is the benefit, and it never goes negative.</p>
+    <div class="cwrap"><canvas id="cCurve" height="280"></canvas><div class="tip" id="tCurve"></div></div>
+  </div>
+
+  <div class="chart-card">
+    <h2>Every possible mix of the two</h2>
+    <p class="cap">Risk against return as the weight shifts from all B to all A. Lower the correlation and the curve
+      bows further left — more return for the same risk.</p>
+    <div class="cwrap"><canvas id="cFrontier" height="280"></canvas><div class="tip" id="tFrontier"></div></div>
+  </div>
+
+  <div class="chart-card">
+    <h2>Growth of $100</h2>
+    <p class="cap">The same five years as a wealth path. The portfolio lands between the two assets, but it gets
+      there on a visibly smoother road.</p>
+    <div class="cwrap"><canvas id="cGrowth" height="280"></canvas><div class="tip" id="tGrowth"></div></div>
+    <div class="legend" id="lGrowth"></div>
+  </div>
+</div>
+
+<details>
+  <summary>Show the underlying 60 months as a table</summary>
+  <div class="scroll"><table id="dataTable"><thead></thead><tbody></tbody></table></div>
+</details>
+
+
+<footer>
+  <b>About the data.</b> The 60 monthly observations are simulated, not market history. The two shock series are
+  standardised and orthogonalised so that realised statistics match the assumptions you type in exactly — which is
+  what lets the measured standard deviation and the textbook formula agree to the decimal. Real data is messier and the
+  agreement looser.
+</footer>
+
+</div>
+<script>
+"use strict";
+/* ============================== maths ============================== */
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gaussian(rnd){let u=0,v=0;while(u===0)u=rnd();while(v===0)v=rnd();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+const mean=a=>a.reduce((s,x)=>s+x,0)/a.length;
+function sd(a){const m=mean(a);return Math.sqrt(a.reduce((s,x)=>s+(x-m)*(x-m),0)/(a.length-1));}
+function standardise(a){const m=mean(a),s=sd(a);return a.map(x=>(x-m)/s);}
+
+const N=60;
+let z1,z2;
+function makeShocks(seed){
+  const rnd=mulberry32(seed);
+  let a=Array.from({length:N},()=>gaussian(rnd));
+  let b=Array.from({length:N},()=>gaussian(rnd));
+  a=standardise(a);
+  const num=a.reduce((s,x,i)=>s+x*b[i],0), den=a.reduce((s,x)=>s+x*x,0);
+  b=standardise(b.map((x,i)=>x-(num/den)*a[i]));
+  z1=a; z2=b;
+}
+makeShocks(314159);
+
+const S={rho:0.30,wA:0.60,muA:0.09,sgA:0.16,muB:0.04,sgB:0.07};
+const DEFAULTS={...S};
+
+function model(){
+  const {rho,wA,muA,sgA,muB,sgB}=S, wB=1-wA;
+  const mAm=muA/12, sAm=sgA/Math.sqrt(12), mBm=muB/12, sBm=sgB/Math.sqrt(12);
+  const k=Math.sqrt(Math.max(0,1-rho*rho));
+  const A=[],B=[],P=[],gA=[],gB=[],gP=[];
+  let a=100,b=100,p=100;
+  for(let i=0;i<N;i++){
+    const ra=mAm+sAm*z1[i];
+    const rb=mBm+sBm*(rho*z1[i]+k*z2[i]);
+    const rp=wA*ra+wB*rb;
+    A.push(ra);B.push(rb);P.push(rp);
+    a*=1+ra;b*=1+rb;p*=1+rp;
+    gA.push(a);gB.push(b);gP.push(p);
+  }
+  const ann=r=>({ret:mean(r)*12,vol:sd(r)*Math.sqrt(12),worst:Math.min(...r),best:Math.max(...r)});
+  const sA=ann(A),sB=ann(B),sP=ann(P);
+  const theory=Math.sqrt(wA*wA*sgA*sgA+wB*wB*sgB*sgB+2*wA*wB*rho*sgA*sgB);
+  const naive=wA*sgA+wB*sgB;
+  let cancel=0;
+  for(let i=0;i<N;i++) if((A[i]>0&&B[i]<0)||(A[i]<0&&B[i]>0)) cancel++;
+  const den=sgA*sgA+sgB*sgB-2*rho*sgA*sgB;
+  const minW=Math.abs(den)<1e-12?0.5:(sgB*sgB-rho*sgA*sgB)/den;
+  const mA2=mean(A),mB2=mean(B);
+  let num=0,d1=0,d2=0;
+  for(let i=0;i<N;i++){num+=(A[i]-mA2)*(B[i]-mB2);d1+=(A[i]-mA2)**2;d2+=(B[i]-mB2)**2;}
+  const realised=num/Math.sqrt(d1*d2);
+  return {A,B,P,gA,gB,gP,sA,sB,sP,theory,naive,cancel,minW,realised,wB};
+}
+
+/* portfolio standard deviation for an arbitrary (rho, wA) */
+function volAt(rho,wA){
+  const wB=1-wA,{sgA,sgB}=S;
+  return Math.sqrt(wA*wA*sgA*sgA+wB*wB*sgB*sgB+2*wA*wB*rho*sgA*sgB);
+}
+
+/* ============================== chart engine ============================== */
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const pct=(x,d=1)=>(x*100).toFixed(d)+"%";
+const sgn=(x,d=1)=>(x>=0?"+":"−")+Math.abs(x*100).toFixed(d)+"%";
+
+function niceTicks(lo,hi,target){
+  const span=hi-lo; if(!(span>0)) return [lo];
+  const raw=span/target, mag=Math.pow(10,Math.floor(Math.log10(raw))), norm=raw/mag;
+  const step=(norm<1.5?1:norm<3?2:norm<7?5:10)*mag;
+  const out=[]; for(let v=Math.ceil(lo/step)*step; v<=hi+step*1e-9; v+=step) out.push(+v.toFixed(12));
+  return out;
+}
+
+class Chart{
+  constructor(canvasId,tipId,opts){
+    this.cv=document.getElementById(canvasId);
+    this.tip=document.getElementById(tipId);
+    this.o=opts||{};
+    this.h0=+this.cv.getAttribute("height")||280;
+    this.pad={l:58,r:this.o.padR!=null?this.o.padR:16,t:12,b:34};
+    this.cv.addEventListener("mousemove",e=>this.hover(e));
+    this.cv.addEventListener("mouseleave",()=>{this.tip.style.opacity=0;this.hoverX=null;this.draw();});
+    this.cv.addEventListener("touchmove",e=>{if(e.touches[0])this.hover(e.touches[0]);},{passive:true});
+  }
+  set(spec){this.spec=spec;this.draw();}
+  geom(){
+    const r=this.cv.getBoundingClientRect(), dpr=window.devicePixelRatio||1;
+    const w=Math.max(260,r.width), h=this.h0;
+    if(this.cv.width!==Math.round(w*dpr)||this.cv.height!==Math.round(h*dpr)){
+      this.cv.width=Math.round(w*dpr);this.cv.height=Math.round(h*dpr);
+    }
+    this.cv.style.height=h+"px";
+    const ctx=this.cv.getContext("2d");
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    ctx.clearRect(0,0,w,h);
+    return {ctx,w,h};
+  }
+  draw(){
+    if(!this.spec)return;
+    const s=this.spec,{ctx,w,h}=this.geom(),p=this.pad;
+    const pw=w-p.l-p.r, ph=h-p.t-p.b;
+    const X=v=>p.l+(v-s.xMin)/(s.xMax-s.xMin)*pw;
+    const Y=v=>p.t+ph-(v-s.yMin)/(s.yMax-s.yMin)*ph;
+    this.X=X;this.Y=Y;this.pw=pw;this.ph=ph;
+    const fg=css("--text-secondary"), faint=css("--text-faint"), grid=css("--grid");
+    ctx.font="12px ui-sans-serif,system-ui,Arial,sans-serif";
+
+    // grid + y labels
+    ctx.strokeStyle=grid;ctx.lineWidth=1;ctx.fillStyle=faint;ctx.textAlign="right";ctx.textBaseline="middle";
+    for(const t of niceTicks(s.yMin,s.yMax,5)){
+      const y=Math.round(Y(t))+.5;
+      ctx.beginPath();ctx.moveTo(p.l,y);ctx.lineTo(p.l+pw,y);ctx.stroke();
+      ctx.fillText(s.yFmt(t),p.l-9,y);
+    }
+    // x labels
+    ctx.textAlign="center";ctx.textBaseline="top";
+    for(const t of niceTicks(s.xMin,s.xMax,s.xTicks||6)){
+      const x=X(t);
+      if(x<p.l-1||x>p.l+pw+1)continue;
+      if(s.xGrid){ctx.strokeStyle=grid;ctx.beginPath();ctx.moveTo(Math.round(x)+.5,p.t);ctx.lineTo(Math.round(x)+.5,p.t+ph);ctx.stroke();}
+      ctx.fillStyle=faint;ctx.fillText(s.xFmt(t),x,p.t+ph+8);
+    }
+    // zero line
+    if(s.yMin<0&&s.yMax>0){
+      ctx.strokeStyle=css("--border-strong");ctx.lineWidth=1;
+      const y=Math.round(Y(0))+.5;ctx.beginPath();ctx.moveTo(p.l,y);ctx.lineTo(p.l+pw,y);ctx.stroke();
+    }
+    // axis titles
+    ctx.fillStyle=fg;ctx.textAlign="center";ctx.textBaseline="bottom";
+    if(s.xTitle)ctx.fillText(s.xTitle,p.l+pw/2,h-1);
+    if(s.yTitle){ctx.save();ctx.translate(11,p.t+ph/2);ctx.rotate(-Math.PI/2);ctx.textBaseline="top";ctx.fillText(s.yTitle,0,0);ctx.restore();}
+
+    // reference lines
+    for(const r of (s.refs||[])){
+      ctx.save();ctx.strokeStyle=r.color||css("--border-strong");ctx.lineWidth=2;ctx.setLineDash([6,5]);
+      ctx.beginPath();ctx.moveTo(p.l,Y(r.y));ctx.lineTo(p.l+pw,Y(r.y));ctx.stroke();ctx.restore();
+      if(r.label){ctx.fillStyle=fg;ctx.textAlign="right";ctx.textBaseline="bottom";
+        ctx.fillText(r.label,p.l+pw-3,Y(r.y)-4);}
+    }
+    // vertical marker
+    if(s.vline!=null){
+      ctx.save();ctx.strokeStyle=css("--accent");ctx.lineWidth=2.5;ctx.globalAlpha=.9;
+      ctx.beginPath();ctx.moveTo(X(s.vline),p.t);ctx.lineTo(X(s.vline),p.t+ph);ctx.stroke();ctx.restore();
+    }
+    // hover crosshair
+    if(this.hoverX!=null&&s.kind==="line"){
+      ctx.save();ctx.strokeStyle=css("--border-strong");ctx.lineWidth=1;ctx.setLineDash([3,3]);
+      const x=Math.round(X(this.hoverX))+.5;
+      ctx.beginPath();ctx.moveTo(x,p.t);ctx.lineTo(x,p.t+ph);ctx.stroke();ctx.restore();
+    }
+    // series
+    ctx.lineJoin="round";ctx.lineCap="round";
+    for(const ser of s.series){
+      if(ser.type==="dots"){
+        ctx.fillStyle=ser.color;ctx.strokeStyle=css("--surface-1");ctx.lineWidth=2;
+        for(const pt of ser.pts){
+          ctx.beginPath();ctx.arc(X(pt[0]),Y(pt[1]),4.5,0,7);ctx.fill();ctx.stroke();
+        }
+      }else{
+        ctx.strokeStyle=ser.color;ctx.lineWidth=ser.w||2;
+        if(ser.dash)ctx.setLineDash(ser.dash);else ctx.setLineDash([]);
+        ctx.beginPath();
+        ser.pts.forEach((pt,i)=>{const x=X(pt[0]),y=Y(pt[1]);i?ctx.lineTo(x,y):ctx.moveTo(x,y);});
+        ctx.stroke();ctx.setLineDash([]);
+      }
+    }
+    // point markers with labels
+    for(const m of (s.marks||[])){
+      const x=X(m.x),y=Y(m.y);
+      ctx.fillStyle=m.color;ctx.strokeStyle=css("--surface-1");ctx.lineWidth=2.5;
+      ctx.beginPath();ctx.arc(x,y,m.r||6,0,7);ctx.fill();ctx.stroke();
+      if(m.label){
+        ctx.fillStyle=css("--text-primary");ctx.font="600 12px ui-sans-serif,system-ui,Arial,sans-serif";
+        ctx.textAlign=m.align||"left";ctx.textBaseline="middle";
+        ctx.fillText(m.label,x+(m.align==="right"?-10:10),y+(m.dy||0));
+        ctx.font="12px ui-sans-serif,system-ui,Arial,sans-serif";
+      }
+    }
+    // direct end labels, nudged apart
+    if(s.endLabels&&s.endLabels.length){
+      const items=s.endLabels.map(e=>({...e,yy:Y(e.y)})).sort((a,b)=>a.yy-b.yy);
+      for(let i=1;i<items.length;i++) if(items[i].yy-items[i-1].yy<14) items[i].yy=items[i-1].yy+14;
+      ctx.textAlign="left";ctx.textBaseline="middle";
+      ctx.font="600 11.5px ui-sans-serif,system-ui,Arial,sans-serif";
+      for(const it of items){ctx.fillStyle=it.color;ctx.fillText(it.text,p.l+pw+6,it.yy);}
+      ctx.font="12px ui-sans-serif,system-ui,Arial,sans-serif";
+    }
+  }
+  hover(ev){
+    if(!this.spec||!this.X)return;
+    const s=this.spec,r=this.cv.getBoundingClientRect();
+    const mx=ev.clientX-r.left,my=ev.clientY-r.top;
+    if(mx<this.pad.l-4||mx>this.pad.l+this.pw+4){this.tip.style.opacity=0;return;}
+    let html="",ty=my;
+    if(s.kind==="scatter"){
+      let best=null,bd=1e9;
+      for(const ser of s.series) for(let i=0;i<ser.pts.length;i++){
+        const d=Math.hypot(this.X(ser.pts[i][0])-mx,this.Y(ser.pts[i][1])-my);
+        if(d<bd){bd=d;best={i,pt:ser.pts[i]};}
+      }
+      if(!best||bd>22){this.tip.style.opacity=0;return;}
+      html=s.tipFn(best.i);
+      this.place(this.X(best.pt[0]),this.Y(best.pt[1]),html);return;
+    }
+    const frac=(mx-this.pad.l)/this.pw;
+    const xv=s.xMin+frac*(s.xMax-s.xMin);
+    const idx=s.snap?Math.max(0,Math.min(s.snap.length-1,Math.round((xv-s.xMin)/(s.xMax-s.xMin)*(s.snap.length-1)))):null;
+    const xs=idx!=null?s.snap[idx]:xv;
+    this.hoverX=xs;this.draw();
+    this.place(this.X(xs),my,s.tipFn(idx!=null?idx:xv));
+  }
+  place(x,y,html){
+    this.tip.innerHTML=html;this.tip.style.opacity=1;
+    const tw=this.tip.offsetWidth,th=this.tip.offsetHeight;
+    const r=this.cv.getBoundingClientRect();
+    let L=x+14; if(L+tw>r.width-4) L=x-tw-14; if(L<2)L=2;
+    let T=y-th-10; if(T<2) T=y+16;
+    this.tip.style.left=L+"px";this.tip.style.top=T+"px";
+  }
+}
+
+const chSeries=new Chart("cSeries","tSeries",{padR:74});
+const chScatter=new Chart("cScatter","tScatter",{});
+const chCurve=new Chart("cCurve","tCurve",{});
+const chFront=new Chart("cFrontier","tFrontier",{padR:66});
+const chGrowth=new Chart("cGrowth","tGrowth",{padR:74});
+
+/* ============================== render ============================== */
+function tile(k,v,n,hero){
+  return `<div class="tile${hero?" hero":""}"><div class="k">${k}</div><div class="v">${v}</div><div class="n">${n||""}</div></div>`;
+}
+
+function render(){
+  for(const t of document.querySelectorAll(".tip")) t.style.opacity=0;
+  const m=model();
+  const CA=css("--series-a"),CB=css("--series-b"),CP=css("--series-p"),MUT=css("--text-secondary");
+  const saved=m.naive-m.theory;
+
+  document.getElementById("rhoVal").textContent=(S.rho<0?"−":"+")+Math.abs(S.rho).toFixed(2);
+  document.getElementById("wVal").textContent=Math.round(S.wA*100)+"% / "+Math.round((1-S.wA)*100)+"%";
+
+  document.getElementById("tiles").innerHTML=
+    tile("Portfolio standard deviation",pct(m.sP.vol),"annualised risk, measured over the 60 months",true)+
+    tile("Risk removed by diversification",pct(saved,2),"versus "+pct(m.naive)+" if risk simply averaged")+
+    tile("Portfolio expected return",pct(m.sP.ret),"unchanged by the dial")+
+    tile("Months the two moved opposite ways",m.cancel+" of "+N,"these are the ones that cancel")+
+    tile("Minimum-risk weight in A",pct(Math.max(0,Math.min(1,m.minW)),0),
+         (m.minW<0||m.minW>1)?"outside 0–100% — would need shorting":"at this correlation")+
+    tile("Textbook formula check",pct(m.theory),"data says "+pct(m.sP.vol)+" — the formula is exact");
+
+  const months=Array.from({length:N},(_,i)=>i+1);
+  const allR=[...m.A,...m.B,...m.P];
+  const lim=Math.max(Math.abs(Math.min(...allR)),Math.abs(Math.max(...allR)))*1.1;
+  chSeries.set({
+    kind:"line",xMin:1,xMax:N,yMin:-lim,yMax:lim,snap:months,xGrid:false,
+    xFmt:v=>Math.round(v),yFmt:v=>pct(v,0),xTitle:"Month",yTitle:"Monthly return",
+    series:[{pts:m.A.map((v,i)=>[i+1,v]),color:CA,w:1.6},
+            {pts:m.B.map((v,i)=>[i+1,v]),color:CB,w:1.6},
+            {pts:m.P.map((v,i)=>[i+1,v]),color:CP,w:3}],
+    endLabels:[{text:"A",y:m.A[N-1],color:CA},{text:"B",y:m.B[N-1],color:CB},{text:"Portfolio",y:m.P[N-1],color:CP}],
+    tipFn:i=>`<b>Month ${i+1}</b>
+      <div class="r"><span><i style="background:${CA}"></i>Asset A</span><b>${sgn(m.A[i],2)}</b></div>
+      <div class="r"><span><i style="background:${CB}"></i>Asset B</span><b>${sgn(m.B[i],2)}</b></div>
+      <div class="r"><span><i style="background:${CP}"></i>Portfolio</span><b>${sgn(m.P[i],2)}</b></div>`
+  });
+  document.getElementById("lSeries").innerHTML=
+    `<span><i style="background:${CA}"></i>Asset A</span><span><i style="background:${CB}"></i>Asset B</span>`+
+    `<span><i style="background:${CP};height:4px"></i>Portfolio (${Math.round(S.wA*100)}/${Math.round((1-S.wA)*100)})</span>`;
+
+  const la=Math.max(...m.A.map(Math.abs))*1.12, lb=Math.max(...m.B.map(Math.abs))*1.12;
+  chScatter.set({
+    kind:"scatter",xMin:-la,xMax:la,yMin:-lb,yMax:lb,xGrid:true,
+    xFmt:v=>pct(v,0),yFmt:v=>pct(v,0),xTitle:"Asset A monthly return",yTitle:"Asset B monthly return",
+    series:[{type:"dots",pts:m.A.map((v,i)=>[v,m.B[i]]),color:CA}],
+    tipFn:i=>`<b>Month ${i+1}</b>
+      <div class="r"><span>Asset A</span><b>${sgn(m.A[i],2)}</b></div>
+      <div class="r"><span>Asset B</span><b>${sgn(m.B[i],2)}</b></div>`
+  });
+
+  const rhos=[];for(let i=-100;i<=100;i+=2)rhos.push(i/100);
+  const curve=rhos.map(r=>[r,volAt(r,S.wA)]);
+  const cmin=Math.min(...curve.map(c=>c[1])),cmax=Math.max(...curve.map(c=>c[1]));
+  chCurve.set({
+    kind:"line",xMin:-1,xMax:1,yMin:Math.max(0,cmin-(cmax-cmin)*0.18),yMax:cmax+(cmax-cmin)*0.22,
+    xTicks:5,xFmt:v=>v.toFixed(1),yFmt:v=>pct(v,0),
+    xTitle:"Correlation between the two assets",yTitle:"Portfolio standard deviation",
+    refs:[{y:m.naive,label:"if risk simply averaged: "+pct(m.naive),color:MUT}],
+    vline:S.rho,
+    series:[{pts:curve,color:CP,w:3}],
+    marks:[{x:S.rho,y:m.theory,color:CP,r:7,label:pct(m.theory),align:S.rho>0.45?"right":"left"}],
+    tipFn:x=>`<b>Correlation ${x>=0?"+":"−"}${Math.abs(x).toFixed(2)}</b>
+      <div class="r"><span>Standard deviation</span><b>${pct(volAt(x,S.wA),2)}</b></div>
+      <div class="r"><span>Risk removed</span><b>${pct(m.naive-volAt(x,S.wA),2)}</b></div>`
+  });
+
+  const ws=[];for(let i=0;i<=100;i++)ws.push(i/100);
+  const fr=ws.map(w=>[volAt(S.rho,w),w*S.muA+(1-w)*S.muB]);
+  const fx=fr.map(f=>f[0]),fy=fr.map(f=>f[1]);
+  const fxlo=Math.min(...fx),fxhi=Math.max(...fx),fylo=Math.min(...fy),fyhi=Math.max(...fy);
+  chFront.set({
+    kind:"line",xMin:Math.max(0,fxlo-(fxhi-fxlo)*0.22),xMax:fxhi+(fxhi-fxlo)*0.18,
+    yMin:fylo-(fyhi-fylo)*0.18,yMax:fyhi+(fyhi-fylo)*0.18,xGrid:true,xTicks:5,
+    xFmt:v=>pct(v,0),yFmt:v=>pct(v,0),xTitle:"Risk (annualised standard deviation)",yTitle:"Expected return",
+    series:[{pts:fr,color:CP,w:3}],
+    marks:[
+      {x:S.sgB,y:S.muB,color:CB,label:"all B",align:"left"},
+      {x:S.sgA,y:S.muA,color:CA,label:"all A",align:"right"},
+      {x:m.theory,y:m.sP.ret,color:css("--accent"),r:7,label:"you",align:"left",dy:-12}
+    ],
+    tipFn:v=>{const w=Math.max(0,Math.min(1,(()=>{let bi=0,bd=1e9;ws.forEach((wv,i)=>{const d=Math.abs(fr[i][0]-v);if(d<bd){bd=d;bi=i;}});return ws[bi];})()));
+      return `<b>${Math.round(w*100)}% A / ${Math.round((1-w)*100)}% B</b>
+      <div class="r"><span>Risk</span><b>${pct(volAt(S.rho,w),2)}</b></div>
+      <div class="r"><span>Return</span><b>${pct(w*S.muA+(1-w)*S.muB,2)}</b></div>`;}
+  });
+
+  const allG=[...m.gA,...m.gB,...m.gP];
+  chGrowth.set({
+    kind:"line",xMin:1,xMax:N,yMin:Math.min(...allG)*0.97,yMax:Math.max(...allG)*1.03,snap:months,
+    xFmt:v=>Math.round(v),yFmt:v=>"$"+Math.round(v),xTitle:"Month",yTitle:"Value of $100",
+    series:[{pts:m.gA.map((v,i)=>[i+1,v]),color:CA,w:1.8},
+            {pts:m.gB.map((v,i)=>[i+1,v]),color:CB,w:1.8},
+            {pts:m.gP.map((v,i)=>[i+1,v]),color:CP,w:3}],
+    endLabels:[{text:"A",y:m.gA[N-1],color:CA},{text:"B",y:m.gB[N-1],color:CB},{text:"Portfolio",y:m.gP[N-1],color:CP}],
+    tipFn:i=>`<b>Month ${i+1}</b>
+      <div class="r"><span><i style="background:${CA}"></i>Asset A</span><b>$${m.gA[i].toFixed(2)}</b></div>
+      <div class="r"><span><i style="background:${CB}"></i>Asset B</span><b>$${m.gB[i].toFixed(2)}</b></div>
+      <div class="r"><span><i style="background:${CP}"></i>Portfolio</span><b>$${m.gP[i].toFixed(2)}</b></div>`
+  });
+  document.getElementById("lGrowth").innerHTML=document.getElementById("lSeries").innerHTML;
+
+  const th=document.querySelector("#dataTable thead"), tb=document.querySelector("#dataTable tbody");
+  th.innerHTML="<tr><th>Month</th><th>Asset A</th><th>Asset B</th><th>Portfolio</th><th>$100 in A</th><th>$100 in B</th><th>$100 in portfolio</th></tr>";
+  tb.innerHTML=m.A.map((_,i)=>`<tr><td>${i+1}</td><td>${sgn(m.A[i],2)}</td><td>${sgn(m.B[i],2)}</td>`+
+    `<td>${sgn(m.P[i],2)}</td><td>$${m.gA[i].toFixed(2)}</td><td>$${m.gB[i].toFixed(2)}</td><td>$${m.gP[i].toFixed(2)}</td></tr>`).join("");
+}
+
+/* ============================== wiring ============================== */
+const $=id=>document.getElementById(id);
+$("rho").addEventListener("input",e=>{S.rho=+e.target.value;render();});
+$("wA").addEventListener("input",e=>{S.wA=+e.target.value;render();});
+for(const b of document.querySelectorAll("[data-rho]"))
+  b.addEventListener("click",()=>{S.rho=+b.dataset.rho;$("rho").value=S.rho;render();});
+for(const b of document.querySelectorAll("[data-w]"))
+  b.addEventListener("click",()=>{S.wA=+b.dataset.w;$("wA").value=S.wA;render();});
+for(const [id,key,div] of [["muA","muA",100],["sgA","sgA",100],["muB","muB",100],["sgB","sgB",100]])
+  $(id).addEventListener("input",e=>{const v=parseFloat(e.target.value);if(!isNaN(v)){S[key]=v/div;render();}});
+$("minVarBtn").addEventListener("click",()=>{
+  const m=model();S.wA=Math.max(0,Math.min(1,m.minW));$("wA").value=S.wA;render();});
+$("sameVolBtn").addEventListener("click",()=>{S.sgB=S.sgA;$("sgB").value=(S.sgA*100).toFixed(1);render();});
+$("drawBtn").addEventListener("click",()=>{makeShocks(Math.floor(Math.random()*1e9));render();});
+$("resetBtn").addEventListener("click",()=>{
+  Object.assign(S,DEFAULTS);makeShocks(314159);
+  $("rho").value=S.rho;$("wA").value=S.wA;
+  $("muA").value=9;$("sgA").value=16;$("muB").value=4;$("sgB").value=7;render();});
+$("themeBtn").addEventListener("click",()=>{
+  const dark=document.documentElement.getAttribute("data-theme")==="dark";
+  document.documentElement.setAttribute("data-theme",dark?"light":"dark");
+  $("themeBtn").textContent=dark?"Dark mode":"Light mode";
+  try{localStorage.setItem("divTheme",dark?"light":"dark");}catch(e){}
+  render();});
+try{
+  const saved=localStorage.getItem("divTheme");
+  const pref=saved||(window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");
+  document.documentElement.setAttribute("data-theme",pref);
+  $("themeBtn").textContent=pref==="dark"?"Light mode":"Dark mode";
+}catch(e){}
+let rt;addEventListener("resize",()=>{clearTimeout(rt);rt=setTimeout(render,120);});
+render();
+</script>
+</body>
+</html>
